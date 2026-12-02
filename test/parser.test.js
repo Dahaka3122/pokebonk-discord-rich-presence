@@ -37,7 +37,11 @@ const launchOpts = {
   check('map', () => assert.strictEqual(game.biome, 'Viridian Forest'));
   check('zone 1/3', () => { assert.strictEqual(game.zone, 1); assert.strictEqual(game.zones, 3); });
   check('difficulty = Normal', () => assert.strictEqual(game.tier, 'Normal'));
-  check('solo run -> coop = false', () => assert.strictEqual(game.coop, false));
+  check('solo run -> coop = false, ranked = false, versus = false', () => {
+    assert.strictEqual(game.coop, false);
+    assert.strictEqual(game.ranked, false);
+    assert.strictEqual(game.versus, false);
+  });
   check('weather is just "Rain", without map effects (Gengar/Curse/Rhydon)', () => assert.strictEqual(game.weather, 'Rain'));
   check('run clock 3:40.8 = 220800 ms (not the 6:19 countdown, not the record)', () => assert.strictEqual(game.runMs, 220800));
   check('no KO counter in the fixture -> null', () => assert.strictEqual(game.kos, null));
@@ -119,6 +123,7 @@ const launchOpts = {
   check('map: mode and difficulty (the selected ones, not the first/last)', () => {
     assert.strictEqual(map.mode, 'Classic');
     assert.strictEqual(map.tier, 'Normal');
+    assert.strictEqual(map.ranked, false);
   });
 
   // ---- other run types: Survival, event, pause, game over ----
@@ -256,6 +261,142 @@ const launchOpts = {
   check('friends screen: nothing read (no names leak)', () => {
     assert.deepStrictEqual(friends, { screen: 'other' });
     assert.ok(!JSON.stringify(friends).includes('FakeFriend'));
+  });
+
+  // ---- Ranked & Versus ----
+  const rkMenu = await stateOf('ranked-menu.html');
+  check('ranked menu (season, category, map)', () => {
+    assert.deepStrictEqual(rkMenu, {
+      screen: 'ranked',
+      season: 'Season 4',
+      category: 'KOs',
+      map: 'Storm Coast',
+    });
+  });
+  const rkMap = await stateOf('ranked-map.html');
+  check('ranked map selection (ranked = true, base64 portrait -> null, preset ignored)', () => {
+    assert.deepStrictEqual(rkMap, {
+      screen: 'map',
+      pokemon: 'Abra',
+      dex: null,
+      map: 'Storm Coast',
+      realm: '',
+      mode: 'Classic',
+      tier: 'Normal',
+      ranked: true,
+    });
+    assert.ok(!JSON.stringify(rkMap).includes('FakePreset'));
+  });
+  const rkRun = await stateOf('ranked-run.html');
+  check('ranked run (.kgoal.ranked -> ranked true, leaderboard names ignored)', () => {
+    assert.strictEqual(rkRun.screen, 'game');
+    assert.strictEqual(rkRun.pokemon, 'Abra');
+    assert.strictEqual(rkRun.level, 1);
+    assert.strictEqual(rkRun.kos, '1');
+    assert.strictEqual(rkRun.biome, 'Storm Coast');
+    assert.strictEqual(rkRun.zoneLabel, 'Zone 1/3');
+    assert.strictEqual(rkRun.tier, 'Hard');
+    assert.strictEqual(rkRun.ranked, true);
+    assert.strictEqual(rkRun.versus, false);
+    assert.strictEqual(rkRun.weather, '');
+    assert.strictEqual(rkRun.runMs, 9800);
+    assert.ok(!JSON.stringify(rkRun).includes('FakeRankedLeader'));
+  });
+  const rkSurv = await stateOf('ranked-survival.html');
+  check('ranked survival (.kgoal.ranked -> ranked true, Phase 1/3, Rain)', () => {
+    assert.strictEqual(rkSurv.screen, 'game');
+    assert.strictEqual(rkSurv.zoneLabel, 'Phase 1/3');
+    assert.strictEqual(rkSurv.tier, 'Survival');
+    assert.strictEqual(rkSurv.ranked, true);
+    assert.strictEqual(rkSurv.weather, 'Rain');
+    assert.strictEqual(rkSurv.runMs, 8900);
+    assert.ok(!JSON.stringify(rkSurv).includes('FakeRankedLeader'));
+  });
+
+  const vsMenu = await stateOf('versus-menu.html');
+  check('versus hub Ranked queue (names, clan tags, room code ignored)', () => {
+    assert.deepStrictEqual(vsMenu, {
+      screen: 'versus',
+      queue: 'Ranked',
+      rank: 'Unranked',
+      dex: 134,
+      searching: false,
+    });
+    const j = JSON.stringify(vsMenu);
+    assert.ok(!j.includes('FakePlayer') && !j.includes('FakeClan') && !j.includes('ABCD'), j);
+  });
+  const vsNormal = await stateOf('versus-normal.html');
+  check('versus hub Normal queue', () => {
+    assert.deepStrictEqual(vsNormal, {
+      screen: 'versus',
+      queue: 'Normal',
+      rank: 'Unranked',
+      dex: 134,
+      searching: false,
+    });
+  });
+  const vsSearching = await stateOf('versus-searching.html');
+  check('versus searching queue (.vs-go.searching -> searching true, history names ignored)', () => {
+    assert.deepStrictEqual(vsSearching, {
+      screen: 'versus',
+      queue: 'Ranked',
+      rank: 'Unranked',
+      dex: 134,
+      searching: true,
+    });
+    const j = JSON.stringify(vsSearching);
+    assert.ok(!j.includes('FakePlayer') && !j.includes('FakeClan') && !j.includes('FakeRival'), j);
+  });
+  const vsPass = await stateOf('versus-pass.html');
+  check('versus battle pass maps to Versus screen without pass details (player name ignored)', () => {
+    assert.deepStrictEqual(vsPass, {
+      screen: 'versus',
+      queue: '',
+      rank: '',
+      dex: null,
+      searching: false,
+    });
+    assert.ok(!JSON.stringify(vsPass).includes('FakePlayer'));
+  });
+  const vsRun = await stateOf('versus-run.html');
+  check('versus run (#hud.versus -> versus true, rival/player names ignored)', () => {
+    assert.strictEqual(vsRun.screen, 'game');
+    assert.strictEqual(vsRun.pokemon, 'Abra');
+    assert.strictEqual(vsRun.level, 5);
+    assert.strictEqual(vsRun.kos, '28');
+    assert.strictEqual(vsRun.biome, 'Ecruteak City');
+    assert.strictEqual(vsRun.zoneLabel, 'Zone 1/3');
+    assert.strictEqual(vsRun.tier, 'Versus');
+    assert.strictEqual(vsRun.versus, true);
+    assert.strictEqual(vsRun.ranked, false);
+    assert.strictEqual(vsRun.weather, '');
+    assert.strictEqual(vsRun.runMs, 73500);
+    assert.strictEqual(vsRun.phase, 'running');
+    const j = JSON.stringify(vsRun);
+    assert.ok(!j.includes('FakeRival') && !j.includes('FakePlayer'), j);
+  });
+  const vsEnded = await stateOf('versus-ended.html');
+  check('versus match victory (.modal .vse.win -> phase ended, outcome win, rival/player names ignored)', () => {
+    assert.strictEqual(vsEnded.screen, 'game');
+    assert.strictEqual(vsEnded.level, 12);
+    assert.strictEqual(vsEnded.kos, '129');
+    assert.strictEqual(vsEnded.versus, true);
+    assert.strictEqual(vsEnded.phase, 'ended');
+    assert.strictEqual(vsEnded.outcome, 'win');
+    const j = JSON.stringify(vsEnded);
+    assert.ok(!j.includes('FakeRival') && !j.includes('FakePlayer'), j);
+  });
+  const vsDefeat = await stateOf('versus-defeat.html');
+  check('versus match defeat (.modal .vse.lose -> phase ended, outcome lose, rival/player names ignored)', () => {
+    assert.strictEqual(vsDefeat.screen, 'game');
+    assert.strictEqual(vsDefeat.level, 9);
+    assert.strictEqual(vsDefeat.kos, '42');
+    assert.strictEqual(vsDefeat.biome, 'Mt. Silver');
+    assert.strictEqual(vsDefeat.versus, true);
+    assert.strictEqual(vsDefeat.phase, 'ended');
+    assert.strictEqual(vsDefeat.outcome, 'lose');
+    const j = JSON.stringify(vsDefeat);
+    assert.ok(!j.includes('FakeRival') && !j.includes('FakePlayer'), j);
   });
 
   // ---- clock parsing ----

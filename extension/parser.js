@@ -44,9 +44,11 @@
     const zoneLabel = zm ? zoneText : '';
     const hudEl = doc.querySelector('#hud');
     const coop = Boolean(hudEl && hudEl.querySelector('.coop-team'));
+    const versus = Boolean(hudEl && hudEl.classList.contains('versus'));
+    const ranked = !versus && visible(hudEl && hudEl.querySelector('.kgoal.ranked'));
     const tier = hudEl && hudEl.classList.contains('rush')
       ? 'Boss Rush'
-      : txt(top && top.querySelector('.ht-tier'));
+      : (versus ? 'Versus' : txt(top && top.querySelector('.ht-tier')));
     const weatherEl = top && top.querySelector('.ht-weather');
     // Only the direct text node ("Rain"); map effects (Curse, Gengar, Rhydon...) are <em> children.
     const weather = visible(weatherEl)
@@ -61,10 +63,18 @@
     const runMs = parseClock(txt(top && top.querySelector('.runclock b')));
 
     // Pause and end-of-run are modals on top of the (still present) HUD, not separate screens.
-    // Pause panel: `.pz`. Run over: `.djh-on` flag (normal runs) or a `.dead` panel (event runs).
+    // Pause panel: `.pz`. Run over: `.djh-on` flag (normal runs), `.dead` panel (event runs) or `.vse` (Versus match over).
+    const vse = doc.querySelector('.modal .vse');
     let phase = 'running';
+    let outcome = '';
     if (doc.querySelector('.modal .pz')) phase = 'paused';
-    else if (doc.querySelector('.djh-on, .modal .dead')) phase = 'ended';
+    else if (vse) {
+      phase = 'ended';
+      if (vse.classList.contains('win')) outcome = 'win';
+      else if (vse.classList.contains('lose')) outcome = 'lose';
+    } else if (doc.querySelector('.djh-on, .modal .dead')) {
+      phase = 'ended';
+    }
 
     return {
       pokemon: name,
@@ -79,9 +89,12 @@
       zoneLabel,
       tier,
       coop,
+      ranked,
+      versus,
       weather,
       runMs,
       phase,
+      outcome,
     };
   }
 
@@ -123,7 +136,7 @@
     };
   }
 
-  // Map selection: chosen Pokémon, map, realm, mode and difficulty.
+  // Map selection: chosen Pokémon, map, realm, mode, difficulty and Ranked flag.
   function parseMap(doc) {
     const rg = doc.querySelector('.screen.rg');
     if (!rg) return null;
@@ -135,6 +148,7 @@
       realm: txt(rg.querySelector('.rg-realm.on .rg-rn b')),
       mode: txt(rg.querySelector('.rg-mode.on b')),
       tier: txt(rg.querySelector('.rg-tier.on b')),
+      ranked: Boolean(rg.querySelector('.rg-ranked.on, .rg-side-head.ranked')),
     };
   }
 
@@ -189,6 +203,32 @@
     };
   }
 
+  // Ranked mode hub (.rk-scr). Leaderboard is never read.
+  function parseRanked(doc) {
+    const el = doc.querySelector('.screen.rk-scr');
+    if (!el) return null;
+    return {
+      screen: 'ranked',
+      season: txt(el.querySelector('.scr-title span')),
+      category: txt(el.querySelector('.rk-tab.on span')),
+      map: txt(el.querySelector('.rk-card.on .rk-name b')),
+    };
+  }
+
+  // Versus screens (.vs-scr, including Battle Pass .vp-scr mapped as generic Versus without pass details).
+  // Player/rival names, clan tags and private room codes are deliberately NOT read.
+  function parseVersus(doc) {
+    const el = doc.querySelector('.screen.vs-scr');
+    if (!el) return null;
+    return {
+      screen: 'versus',
+      queue: txt(el.querySelector('.vs-seg-b.on b')),
+      rank: txt(el.querySelector('.vs-rank-txt h2')),
+      dex: portraitDex(el.querySelector('.vs-plate.me .av-pic img')),
+      searching: Boolean(el.querySelector('.vs-go.searching')),
+    };
+  }
+
   // Co-op entry and lobby. Room code and player names are deliberately NOT read.
   function parseCoop(doc) {
     const el = doc.querySelector('.screen.cp');
@@ -212,13 +252,15 @@
     if (vis(doc.querySelector('.screen.mu-scr'))) return parseMutation(doc);
     if (vis(doc.querySelector('.screen.ex.exb'))) return parseExpedition(doc);
     if (vis(doc.querySelector('.screen.ev-scr, .screen.ex, .screen.brs'))) return parseEvent(doc);
+    if (vis(doc.querySelector('.screen.rk-scr'))) return parseRanked(doc);
+    if (vis(doc.querySelector('.screen.vs-scr'))) return parseVersus(doc);
     if (vis(doc.querySelector('.screen.cp'))) return parseCoop(doc);
     if (vis(doc.querySelector('.screen'))) return parseOther(doc);
     const hud = parseHud(doc);
     return hud ? { screen: 'game', ...hud } : null;
   }
 
-  const api = { parseHud, parseMenu, parseLeague, parseMap, parseDex, parseEvent, parseExpedition, parseMutation, parseCoop, parseOther, parseState, parseClock };
+  const api = { parseHud, parseMenu, parseLeague, parseMap, parseDex, parseEvent, parseExpedition, parseMutation, parseRanked, parseVersus, parseCoop, parseOther, parseState, parseClock };
   root.PokebonkParser = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

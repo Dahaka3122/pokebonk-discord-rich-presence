@@ -276,9 +276,19 @@ function buildActivity(state, runStartSec) {
       st = [state.pokemon && `Looking at ${state.pokemon}`, state.role].filter(Boolean).join(' · ') || 'The League';
       big = state.pokemon + typeStr;
     } else if (state.screen === 'map') {
-      details = state.pokemon ? `Choosing a map with ${state.pokemon}` : 'Choosing a map';
+      details = state.ranked
+        ? (state.pokemon ? `Choosing a Ranked map with ${state.pokemon}` : 'Choosing a Ranked map')
+        : (state.pokemon ? `Choosing a map with ${state.pokemon}` : 'Choosing a map');
       st = [state.map, state.tier, state.mode].filter(Boolean).join(' · ') || 'Map selection';
-      big = [state.realm, state.map].filter(Boolean).join(' · ') || 'PokéBonk';
+      big = [state.realm || (state.ranked && 'Ranked'), state.map].filter(Boolean).join(' · ') || 'PokéBonk';
+    } else if (state.screen === 'ranked') {
+      details = state.season ? `Ranked · ${state.season}` : 'Ranked';
+      st = [state.map, state.category].filter(Boolean).join(' · ') || 'Choosing a Ranked run';
+      big = details;
+    } else if (state.screen === 'versus') {
+      details = state.searching ? 'Searching for a Versus match' : 'PokéBonk Versus';
+      st = state.queue || (state.searching ? 'In queue' : 'In the Versus lobby');
+      big = state.rank ? `Versus · ${state.rank}` : 'PokéBonk Versus';
     } else if (state.screen === 'dex') {
       details = 'Browsing the Pokédex';
       st = state.kind === 'notebook'
@@ -323,12 +333,18 @@ function buildActivity(state, runStartSec) {
   if (state.zoneLabel) stateParts.push(state.zoneLabel);
   else if (state.zone && state.zones) stateParts.push(`Zone ${state.zone}/${state.zones}`);
   if (state.coop) stateParts.push('Co-op');
+  if (state.ranked) stateParts.push('Ranked');
   if (state.tier) stateParts.push(state.tier);
   if (state.weather) stateParts.push(state.weather);
   // While paused or after the run ended the game clock is frozen, so the Discord timer is dropped.
   const frozen = state.phase === 'paused' || state.phase === 'ended';
   if (state.phase === 'paused') stateParts.unshift('Paused');
-  if (state.phase === 'ended') stateParts.unshift('Run ended');
+  if (state.phase === 'ended') {
+    const endedLabel = state.outcome === 'win'
+      ? 'Victory'
+      : (state.outcome === 'lose' ? 'Defeat' : (state.versus ? 'Match ended' : 'Run ended'));
+    stateParts.unshift(endedLabel);
+  }
 
   const activity = {
     type: 0,
@@ -353,7 +369,7 @@ function sanitize(raw) {
   const int = (v) => (Number.isFinite(v) ? Math.trunc(v) : null);
   const posInt = (v) => (Number.isFinite(v) && Math.trunc(v) > 0 ? Math.trunc(v) : null);
   const nonNegInt = (v) => (Number.isFinite(v) && Math.trunc(v) >= 0 ? Math.trunc(v) : null);
-  if (['menu', 'league', 'map', 'dex', 'event', 'expedition', 'mutation', 'coop', 'other'].includes(raw.screen)) {
+  if (['menu', 'league', 'map', 'dex', 'event', 'expedition', 'mutation', 'coop', 'ranked', 'versus', 'other'].includes(raw.screen)) {
     return {
       screen: raw.screen,
       dex: posInt(raw.dex),
@@ -366,10 +382,16 @@ function sanitize(raw) {
       realm: str(raw.realm, 30),
       mode: str(raw.mode, 30),
       tier: str(raw.tier, 40),
+      ranked: raw.ranked === true,
       kind: str(raw.kind, 20),
       progress: str(raw.progress, 12),
       event: str(raw.event, 60),
       mutation: str(raw.mutation, 40),
+      season: str(raw.season, 30),
+      category: str(raw.category, 30),
+      queue: str(raw.queue, 30),
+      rank: str(raw.rank, 40),
+      searching: raw.searching === true,
       lobby: raw.lobby === true,
       runMs: null,
     };
@@ -388,9 +410,12 @@ function sanitize(raw) {
     zoneLabel: str(raw.zoneLabel, 20),
     tier: str(raw.tier, 40),
     coop: raw.coop === true,
+    ranked: raw.ranked === true,
+    versus: raw.versus === true,
     weather: str(raw.weather, 20),
     runMs: nonNegInt(raw.runMs),
     phase: raw.phase === 'paused' || raw.phase === 'ended' ? raw.phase : 'running',
+    outcome: raw.outcome === 'win' || raw.outcome === 'lose' ? raw.outcome : '',
   };
 }
 
@@ -446,7 +471,7 @@ function onState(raw, receivedAt) {
   if (!state) return; // unknown screen / no HUD: wait for STALE_MS, then clear
   lastGoodAt = receivedAt;
   if (state.dex) lastDex = state.dex;
-  else if (['dex', 'event', 'expedition', 'mutation', 'coop', 'other'].includes(state.screen)) state.dex = lastDex;
+  else if (['map', 'dex', 'event', 'expedition', 'mutation', 'coop', 'ranked', 'versus', 'other'].includes(state.screen)) state.dex = lastDex;
   current = state;
 
   // Run start = now - run clock. Recomputed when the clock clearly jumped (new run) and right after

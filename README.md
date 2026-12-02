@@ -15,12 +15,14 @@ Viridian Forest · Zone 1/3 · Normal · Rain
 
 | Where you are | Line 1 | Line 2 | Icon (hover text) |
 |---|---|---|---|
-| In a run (Classic, Survival, Relay, Co-op, Daily Mutation, Expedition, Boss Rush) | `Pokémon · Lv. N · K.Os N` | `Map · Zone x/y · Difficulty · Weather` (`Phase x/y` in Survival, Relay and Expedition; `Co-op · Normal` in Co-op; `Stampede · Hard` in Daily Mutation; `Boss Rush` in event runs) | Current Pokémon (`Name (Type)`), run timer |
+| In a run (Classic, Survival, Relay, Co-op, Ranked, Versus, Daily Mutation, Expedition, Boss Rush) | `Pokémon · Lv. N · K.Os N` | `Map · Zone x/y · Difficulty · Weather` (`Phase x/y` in Survival, Relay and Expedition; `Co-op · Normal` in Co-op; `Ranked · Hard` in Ranked; `Versus` in Versus; `Stampede · Hard` in Daily Mutation; `Boss Rush` in event runs) | Current Pokémon (`Name (Type)`), run timer |
 | Run paused | same as above | `Paused · Map · Zone …` | same, **timer hidden** while paused |
-| Run over | same as above | `Run ended · Map · Zone …` | same, timer hidden |
+| Run / Match over | same as above | `Run ended · Map · Zone …` (`Victory · …` / `Defeat · …` in Versus) | same, timer hidden |
 | Main menu | `In the main menu` | `Getting ready for a run` | Your partner Pokémon (`League 79/138 · Pokédex 234/251`) |
 | Pokémon selection | `Choosing my Pokémon` | `Looking at Bulbasaur · Healer` | The Pokémon you're looking at |
-| Map selection | `Choosing a map with Bulbasaur` | `Viridian Forest · Normal · Classic` | Your Pokémon (`Kanto · Viridian Forest`) |
+| Map selection | `Choosing a map with Bulbasaur` (`Choosing a Ranked map with …` in Ranked) | `Viridian Forest · Normal · Classic` | Your Pokémon (`Kanto · Viridian Forest` or `Ranked · Storm Coast`) |
+| Ranked hub | `Ranked · Season 4` | `Storm Coast · KOs` | Last Pokémon you used (`Ranked · Season 4`) |
+| Versus lobby / queue | `PokéBonk Versus` / `Searching for a Versus match` | `Ranked` / `Normal` | Your avatar Pokémon (`Versus · Unranked`) or last Pokémon |
 | Daily Mutation | `Daily Mutation` | `Stampede · Hard` | Last Pokémon you used (`Stampede`) |
 | Expedition mode | `Preparing for The Great Expedition` | `Wild Valley · Solo` | Chosen Pokémon (`The Great Expedition · Wild Valley`) |
 | Pokédex / Research Notebook | `Browsing the Pokédex` | `250/251 seen` or `Research Notebook · 125/129 families` | Last Pokémon you used |
@@ -30,7 +32,7 @@ Viridian Forest · Zone 1/3 · Normal · Rain
 
 Map effects shown next to the weather (curses, Gengar, Rhydon's Roar…) are intentionally ignored; only the weather itself (Rain, Scorching Sun…) is shown.
 
-"Any other menu screen" covers Lab, Builds, Achievements, Tasks, Shop, Treasures, Settings, Apps, News, leaderboards, Friends, Mailbox, Trainer card and Clan. **Nothing is read from these screens**, because several of them show private data (friends, mail, clan, rankings). Neither the Co-op lobby nor Co-op runs ever expose room codes or player names.
+"Any other menu screen" covers Lab, Builds, Achievements, Tasks, Shop, Treasures, Settings, Apps, News, leaderboards, Friends, Mailbox, Trainer card and Clan. **Nothing is read from these screens**, because several of them show private data (friends, mail, clan, rankings). Neither Co-op, Ranked, nor Versus ever expose player names, rival names, clan tags, leaderboard entries, or room codes.
 
 ## How it works
 

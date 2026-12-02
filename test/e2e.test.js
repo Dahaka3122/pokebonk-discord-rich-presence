@@ -332,11 +332,99 @@ async function waitFor(pred, what, ms = 15000) {
     assert.strictEqual(rel.state, 'Ilex Forest · Phase 1/3 · Relay · Rain');
     assert.ok(age(rel) > 22 && age(rel) < 55, 'got ' + age(rel));
 
+    const rkm = await swap('ranked-menu.html');
+    show('10) Ranked menu:', rkm);
+    assert.strictEqual(rkm.details, 'Ranked · Season 4');
+    assert.strictEqual(rkm.state, 'Storm Coast · KOs');
+    assert.ok(rkm.assets.large_image.endsWith('/63.png'));
+    assert.strictEqual(rkm.assets.large_text, 'Ranked · Season 4');
+    assert.ok(!rkm.timestamps);
+
+    const rkmap = await swap('ranked-map.html');
+    show('10b) Ranked map selection:', rkmap);
+    assert.strictEqual(rkmap.details, 'Choosing a Ranked map with Abra');
+    assert.strictEqual(rkmap.state, 'Storm Coast · Normal · Classic');
+    assert.ok(rkmap.assets.large_image.endsWith('/63.png'), 'base64 portrait should fall back to lastDex');
+    assert.strictEqual(rkmap.assets.large_text, 'Ranked · Storm Coast');
+    assert.ok(!JSON.stringify(rkmap).includes('FakePreset'));
+
+    const rkr = await swap('ranked-run.html');
+    show('10c) Ranked run:', rkr);
+    assert.strictEqual(rkr.details, 'Abra · Lv. 1 · K.Os 1');
+    assert.strictEqual(rkr.state, 'Storm Coast · Zone 1/3 · Ranked · Hard');
+    assert.ok(age(rkr) > 8 && age(rkr) < 40, 'got ' + age(rkr));
+    assert.ok(!JSON.stringify(rkr).includes('FakeRankedLeader'), 'ranked leaderboard names must not leak');
+
+    const vsm = await swap('versus-menu.html');
+    show('11) Versus lobby (Ranked):', vsm);
+    assert.strictEqual(vsm.details, 'PokéBonk Versus');
+    assert.strictEqual(vsm.state, 'Ranked');
+    assert.ok(vsm.assets.large_image.endsWith('/134.png'));
+    assert.strictEqual(vsm.assets.large_text, 'Versus · Unranked');
+    assert.ok(!vsm.timestamps);
+    assert.ok(
+      !JSON.stringify(vsm).includes('FakePlayer') && !JSON.stringify(vsm).includes('FakeClan') && !JSON.stringify(vsm).includes('ABCD'),
+      'player name / clan tag / room code must not leak',
+    );
+
+    const rks = await swap('ranked-survival.html');
+    show('10d) Ranked Survival run:', rks);
+    assert.strictEqual(rks.details, 'Abra · Lv. 1 · K.Os 1');
+    assert.strictEqual(rks.state, 'Storm Coast · Phase 1/3 · Ranked · Survival · Rain');
+    assert.ok(age(rks) > 7 && age(rks) < 40, 'got ' + age(rks));
+    assert.ok(!JSON.stringify(rks).includes('FakeRankedLeader'), 'ranked leaderboard names must not leak');
+
+    const vsn = await swap('versus-normal.html');
+    show('11b) Versus lobby (Normal):', vsn);
+    assert.strictEqual(vsn.details, 'PokéBonk Versus');
+    assert.strictEqual(vsn.state, 'Normal');
+    assert.ok(vsn.assets.large_image.endsWith('/134.png'));
+
+    const vsp = await swap('versus-pass.html');
+    show('11c) Versus Battle Pass (mapped to Versus):', vsp);
+    assert.strictEqual(vsp.details, 'PokéBonk Versus');
+    assert.strictEqual(vsp.state, 'In the Versus lobby');
+    assert.ok(vsp.assets.large_image.endsWith('/134.png'), 'pass screen should fall back to lastDex');
+    assert.strictEqual(vsp.assets.large_text, 'PokéBonk Versus');
+    assert.ok(!JSON.stringify(vsp).includes('FakePlayer'));
+
+    const vss = await swap('versus-searching.html');
+    show('11c2) Versus searching (Ranked):', vss);
+    assert.strictEqual(vss.details, 'Searching for a Versus match');
+    assert.strictEqual(vss.state, 'Ranked');
+    assert.ok(vss.assets.large_image.endsWith('/134.png'));
+    assert.ok(!vss.timestamps);
+    assert.ok(
+      !JSON.stringify(vss).includes('FakePlayer') && !JSON.stringify(vss).includes('FakeClan') && !JSON.stringify(vss).includes('FakeRival'),
+      'player name / clan tag / match history names must not leak',
+    );
+
+    const vsr = await swap('versus-run.html');
+    show('11d) Versus run:', vsr);
+    assert.strictEqual(vsr.details, 'Abra · Lv. 5 · K.Os 28');
+    assert.strictEqual(vsr.state, 'Ecruteak City · Zone 1/3 · Versus');
+    assert.ok(age(vsr) > 71 && age(vsr) < 105, 'got ' + age(vsr));
+    assert.ok(!JSON.stringify(vsr).includes('FakeRival') && !JSON.stringify(vsr).includes('FakePlayer'));
+
+    const vse = await swap('versus-ended.html');
+    show('11e) Versus victory:', vse);
+    assert.strictEqual(vse.details, 'Abra · Lv. 12 · K.Os 129');
+    assert.strictEqual(vse.state, 'Victory · Ecruteak City · Zone 1/3 · Versus');
+    assert.ok(!vse.timestamps, 'timer must be dropped when match ends');
+    assert.ok(!JSON.stringify(vse).includes('FakeRival') && !JSON.stringify(vse).includes('FakePlayer'));
+
+    const vsd = await swap('versus-defeat.html');
+    show('11f) Versus defeat:', vsd);
+    assert.strictEqual(vsd.details, 'Abra · Lv. 9 · K.Os 42');
+    assert.strictEqual(vsd.state, 'Defeat · Mt. Silver · Zone 1/3 · Versus');
+    assert.ok(!vsd.timestamps, 'timer must be dropped when match ends');
+    assert.ok(!JSON.stringify(vsd).includes('FakeRival') && !JSON.stringify(vsd).includes('FakePlayer'));
+
     // Closing the tab -> presence cleared immediately (strictly faster than STALE_MS=8000)
     const m = received.length;
     await page.close();
     await waitFor(() => received.length > m && received[received.length - 1] === null, 'presence cleared', 3000);
-    console.log('\n10) After closing the tab: presence cleared (SET_ACTIVITY with activity=null)');
+    console.log('\n12) After closing the tab: presence cleared (SET_ACTIVITY with activity=null)');
 
     ok = true;
     console.log('\nE2E OK');
