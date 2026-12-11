@@ -420,11 +420,71 @@ async function waitFor(pred, what, ms = 15000) {
     assert.ok(!vsd.timestamps, 'timer must be dropped when match ends');
     assert.ok(!JSON.stringify(vsd).includes('FakeRival') && !JSON.stringify(vsd).includes('FakePlayer'));
 
+    const mm2 = await swap('menu-v2.html');
+    show('12) Main menu (v0.11.18):', mm2);
+    assert.strictEqual(mm2.details, 'In the main menu');
+    assert.strictEqual(mm2.state, 'Getting ready for a run');
+    assert.ok(mm2.assets.large_image.endsWith('/258.png'));
+    assert.strictEqual(mm2.assets.large_text, 'League 3/213 · Pokédex 1%');
+    assert.ok(!mm2.timestamps);
+
+    const dxp = await swap('dex-plus.html');
+    show('12b) Pokédex+ (% complete):', dxp);
+    assert.strictEqual(dxp.details, 'Browsing the Pokédex');
+    assert.strictEqual(dxp.state, '1% complete');
+    assert.ok(dxp.assets.large_image.endsWith('/258.png'));
+
+    const dc = await swap('daycare.html');
+    show('13) Pokémon Day Care:', dc);
+    assert.strictEqual(dc.details, 'Pokémon Day Care');
+    assert.strictEqual(dc.state, 'Rookie Breeder · rank 1 · Mist');
+    assert.ok(dc.assets.large_image.endsWith('/258.png'));
+    assert.strictEqual(dc.assets.large_text, 'Pokémon Day Care');
+
+    const tdh = await swap('td-hub.html');
+    show('14) PokéBonk TD hub:', tdh);
+    assert.strictEqual(tdh.details, 'PokéBonk TD · Fir Forest');
+    assert.strictEqual(tdh.state, '1-1 Fir Clearing · Normal');
+    assert.ok(tdh.assets.large_image.endsWith('/385.png'));
+    assert.strictEqual(tdh.assets.large_text, 'Guardian Jirachi · Fir Forest');
+
+    const tdr = await swap('td-run.html');
+    show('14b) PokéBonk TD run:', tdr);
+    assert.strictEqual(tdr.details, 'PokéBonk TD · Fir Clearing');
+    assert.strictEqual(tdr.state, 'Wave 1 of 12 · Presents 50');
+    assert.ok(tdr.assets.large_image.endsWith('/385.png'));
+    assert.strictEqual(tdr.assets.large_text, 'Guardian Jirachi');
+    assert.ok(!tdr.timestamps);
+
+    const tdp = await swap('td-paused.html');
+    show('14c) PokéBonk TD paused:', tdp);
+    assert.strictEqual(tdp.details, 'PokéBonk TD · Fir Clearing');
+    assert.strictEqual(tdp.state, 'Paused · Wave 1 of 12 · Presents 50');
+    assert.ok(tdp.assets.large_image.endsWith('/385.png'));
+    assert.strictEqual(tdp.assets.large_text, 'Guardian Jirachi');
+    assert.ok(!tdp.timestamps);
+
+    const tdw = await swap('td-win.html');
+    show('14d) PokéBonk TD victory:', tdw);
+    assert.strictEqual(tdw.details, 'PokéBonk TD · Frozen Stream');
+    assert.strictEqual(tdw.state, 'Victory · Wave 15 of 15 · Presents 50');
+    assert.ok(tdw.assets.large_image.endsWith('/385.png'));
+    assert.strictEqual(tdw.assets.large_text, 'Guardian Jirachi');
+    assert.ok(!tdw.timestamps);
+
+    const tdl = await swap('td-lose.html');
+    show('14e) PokéBonk TD defeat:', tdl);
+    assert.strictEqual(tdl.details, "PokéBonk TD · Woodcutter's Cabins");
+    assert.strictEqual(tdl.state, 'Defeat · Wave 6 of 20 · Presents 0');
+    assert.ok(tdl.assets.large_image.endsWith('/385.png'));
+    assert.strictEqual(tdl.assets.large_text, 'Guardian Jirachi');
+    assert.ok(!tdl.timestamps);
+
     // Closing the tab -> presence cleared immediately (strictly faster than STALE_MS=8000)
     const m = received.length;
     await page.close();
     await waitFor(() => received.length > m && received[received.length - 1] === null, 'presence cleared', 3000);
-    console.log('\n12) After closing the tab: presence cleared (SET_ACTIVITY with activity=null)');
+    console.log('\n15) After closing the tab: presence cleared (SET_ACTIVITY with activity=null)');
 
     ok = true;
     console.log('\nE2E OK');

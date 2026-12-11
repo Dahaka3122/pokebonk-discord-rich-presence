@@ -108,16 +108,25 @@
     const m = /(\d+)\s*\/\s*(\d+)/.exec(txt(el));
     return m ? `${m[1]}/${m[2]}` : '';
   };
+  const progress = (el) => {
+    const s = txt(el);
+    const rm = /(\d+)\s*\/\s*(\d+)/.exec(s);
+    if (rm) return `${rm[1]}/${rm[2]}`;
+    const pm = /(\d+(?:\.\d+)?)\s*%/.exec(s);
+    return pm ? `${pm[1]}%` : '';
+  };
 
-  // Main menu: partner Pokémon (icon on the Play button), League and Pokédex progress.
+  // Main menu: partner Pokémon (icon on the Play button or top bar avatar), League and Pokédex progress.
   function parseMenu(doc) {
     const mm = doc.querySelector('.screen.mm');
     if (!mm) return null;
     let league = '';
     mm.querySelectorAll('.tr-cur .currency').forEach((c) => { if (!league) league = ratio(c); });
     // The first tile is the Pokédex (matched by position so it works in every UI language).
-    const pokedex = ratio(mm.querySelector('.mm-tiles .mm-item.tile small'));
-    return { screen: 'menu', dex: portraitDex(mm.querySelector('.mm-partner img')), league, pokedex };
+    const pokedex = progress(mm.querySelector('.mm-tiles .mm-item.tile small'));
+    const dex = portraitDex(mm.querySelector('.mm-partner img'))
+      || portraitDex(mm.querySelector('.tr-av .av-pic img'));
+    return { screen: 'menu', dex, league, pokedex };
   }
 
   // Pokémon selection ("The League"): the Pokémon the player is currently looking at.
@@ -159,7 +168,7 @@
     return {
       screen: 'dex',
       kind: el.classList.contains('rs') ? 'notebook' : 'pokedex',
-      progress: ratio(el.querySelector('.scr-title span')),
+      progress: progress(el.querySelector('.scr-title span')),
     };
   }
 
@@ -236,6 +245,61 @@
     return { screen: 'coop', lobby: el.classList.contains('lobby') };
   }
 
+  // Holiday PokéBonk TD hub (.screen.tdh).
+  function parseTdHub(doc) {
+    const el = doc.querySelector('.screen.tdh');
+    if (!el) return null;
+    return {
+      screen: 'tdhub',
+      world: txt(el.querySelector('.tdh-world.on .tdh-world-t b')),
+      stageId: txt(el.querySelector('.tdh-card-id')),
+      map: txt(el.querySelector('.tdh-card-h div > b')),
+      tier: txt(el.querySelector('.tdh-diff .tdh-seg.on b')),
+      pokemon: txt(el.querySelector('.tdh-guard.on small')),
+      dex: portraitDex(el.querySelector('.tdh-guard.on img')),
+    };
+  }
+
+  // Holiday PokéBonk TD in-run HUD (.td-hud).
+  function parseTdHud(doc) {
+    const el = doc.querySelector('.td-hud');
+    if (!el) return null;
+    const wave = txt(el.querySelector('.td-wave-t'));
+    const presents = txt(el.querySelector('.td-presents b'));
+    if (!wave && !presents) return null;
+    const tdModal = doc.querySelector('.td-modal');
+    const titleEl = el.querySelector('.td-mark.title');
+    let map = visible(titleEl) ? txt(titleEl.querySelector('b')) : '';
+    if (!map && tdModal) {
+      const sub = txt(tdModal.querySelector('.td-card-h span'));
+      if (sub.includes(':')) map = sub.split(':').slice(1).join(':').trim();
+    }
+    const pokemon = txt(el.querySelector('.td-stamp.guardian .td-stamp-name'));
+    const dex = portraitDex(el.querySelector('.td-stamp.guardian img'));
+    let phase = 'running';
+    let outcome = '';
+    if (tdModal && tdModal.classList.contains('pause')) {
+      phase = 'paused';
+    } else if (tdModal && tdModal.querySelector('.td-card-h')) {
+      const head = tdModal.querySelector('.td-card-h');
+      phase = 'ended';
+      if (head.classList.contains('win')) outcome = 'win';
+      else if (head.classList.contains('lose')) outcome = 'lose';
+    }
+    return { screen: 'td', map, wave, presents, pokemon, dex, phase, outcome };
+  }
+
+  // Pokémon Day Care (.screen.daycare).
+  function parseDaycare(doc) {
+    const el = doc.querySelector('.screen.daycare');
+    if (!el) return null;
+    return {
+      screen: 'daycare',
+      rank: txt(el.querySelector('.dc-ranktext span')),
+      weather: txt(el.querySelector('.dc-wx b')),
+    };
+  }
+
   // Every other menu screen (Lab, Builds, Shop, Friends, Mailbox, Profile, leaderboards...).
   // Nothing is read from them on purpose: some show private data.
   function parseOther(doc) {
@@ -255,12 +319,16 @@
     if (vis(doc.querySelector('.screen.rk-scr'))) return parseRanked(doc);
     if (vis(doc.querySelector('.screen.vs-scr'))) return parseVersus(doc);
     if (vis(doc.querySelector('.screen.cp'))) return parseCoop(doc);
+    if (vis(doc.querySelector('.screen.tdh'))) return parseTdHub(doc);
+    if (vis(doc.querySelector('.screen.daycare'))) return parseDaycare(doc);
     if (vis(doc.querySelector('.screen'))) return parseOther(doc);
+    const td = parseTdHud(doc);
+    if (td) return td;
     const hud = parseHud(doc);
     return hud ? { screen: 'game', ...hud } : null;
   }
 
-  const api = { parseHud, parseMenu, parseLeague, parseMap, parseDex, parseEvent, parseExpedition, parseMutation, parseRanked, parseVersus, parseCoop, parseOther, parseState, parseClock };
+  const api = { parseHud, parseMenu, parseLeague, parseMap, parseDex, parseEvent, parseExpedition, parseMutation, parseRanked, parseVersus, parseCoop, parseTdHub, parseTdHud, parseDaycare, parseOther, parseState, parseClock };
   root.PokebonkParser = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

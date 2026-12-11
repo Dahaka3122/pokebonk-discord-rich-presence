@@ -25,14 +25,16 @@ Viridian Forest · Zone 1/3 · Normal · Rain
 | Versus lobby / queue | `PokéBonk Versus` / `Searching for a Versus match` | `Ranked` / `Normal` | Your avatar Pokémon (`Versus · Unranked`) or last Pokémon |
 | Daily Mutation | `Daily Mutation` | `Stampede · Hard` | Last Pokémon you used (`Stampede`) |
 | Expedition mode | `Preparing for The Great Expedition` | `Wild Valley · Solo` | Chosen Pokémon (`The Great Expedition · Wild Valley`) |
-| Pokédex / Research Notebook | `Browsing the Pokédex` | `250/251 seen` or `Research Notebook · 125/129 families` | Last Pokémon you used |
+| Pokédex+ / Research Notebook | `Browsing the Pokédex` | `1% complete` (`250/251 seen`) or `Research Notebook · 125/129 families` | Last Pokémon you used |
+| PokéBonk TD (holiday event hub / run) | `PokéBonk TD · Fir Forest` / `PokéBonk TD · Fir Clearing` | `1-1 Fir Clearing · Normal` / `Wave 1 of 12 · Presents 50` (prefixed `Paused · …`, `Victory · …`, or `Defeat · …`) | Guardian Pokémon (`Guardian Jirachi`) |
+| Pokémon Day Care | `Pokémon Day Care` | `Rookie Breeder · rank 1 · Mist` | Last Pokémon you used (`Pokémon Day Care`) |
 | Event (seasonal or preparation) | `Preparing for Mewtwo Strikes Back` | `Boss Rush` or `Limited-time event` | Last Pokémon you used |
 | Co-op (entry or lobby) | `Setting up a Co-op run` / `Waiting in a Co-op lobby` | `Playing with friends` | Last Pokémon you used |
 | Any other menu screen | `Browsing the menus` | `Between runs` | Last Pokémon you used |
 
 Map effects shown next to the weather (curses, Gengar, Rhydon's Roar…) are intentionally ignored; only the weather itself (Rain, Scorching Sun…) is shown.
 
-"Any other menu screen" covers Lab, Builds, Achievements, Tasks, Shop, Treasures, Settings, Apps, News, leaderboards, Friends, Mailbox, Trainer card and Clan. **Nothing is read from these screens**, because several of them show private data (friends, mail, clan, rankings). Neither Co-op, Ranked, nor Versus ever expose player names, rival names, clan tags, leaderboard entries, or room codes.
+"Any other menu screen" covers Lab, Builds, Achievements, Tasks, Season Pass, Shop, Treasures, Settings, Apps, News, leaderboards, Friends, Mailbox, Trainer card and Clan. **Nothing is read from these screens**, because several of them show private data (friends, mail, clan, rankings). Neither Co-op, Ranked, nor Versus ever expose player names, rival names, clan tags, leaderboard entries, or room codes.
 
 ## How it works
 

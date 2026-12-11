@@ -399,6 +399,81 @@ const launchOpts = {
     assert.ok(!j.includes('FakeRival') && !j.includes('FakePlayer'), j);
   });
 
+  // ---- v0.11.18 holiday patch (menu v2, Pokédex+, PokéBonk TD, Day Care) ----
+  const mm2 = await stateOf('menu-v2.html');
+  check('main menu v0.11.18 (.tr-av fallback dex, % complete tile, League 3/213)', () => assert.deepStrictEqual(mm2, {
+    screen: 'menu',
+    dex: 258,
+    league: '3/213',
+    pokedex: '1%',
+  }));
+  const dxp = await stateOf('dex-plus.html');
+  check('Pokédex+ (% complete)', () => assert.deepStrictEqual(dxp, {
+    screen: 'dex',
+    kind: 'pokedex',
+    progress: '1%',
+  }));
+  const tdh = await stateOf('td-hub.html');
+  check('PokéBonk TD hub (.screen.tdh)', () => assert.deepStrictEqual(tdh, {
+    screen: 'tdhub',
+    world: 'Fir Forest',
+    stageId: '1-1',
+    map: 'Fir Clearing',
+    tier: 'Normal',
+    pokemon: 'Jirachi',
+    dex: 385,
+  }));
+  const tdr = await stateOf('td-run.html');
+  check('PokéBonk TD in-run HUD (.td-hud)', () => assert.deepStrictEqual(tdr, {
+    screen: 'td',
+    map: 'Fir Clearing',
+    wave: 'Wave 1 of 12',
+    presents: '50',
+    pokemon: 'Jirachi',
+    dex: 385,
+    phase: 'running',
+    outcome: '',
+  }));
+  const tdp = await stateOf('td-paused.html');
+  check('PokéBonk TD paused (.td-modal.pause, map parsed from pause modal)', () => assert.deepStrictEqual(tdp, {
+    screen: 'td',
+    map: 'Fir Clearing',
+    wave: 'Wave 1 of 12',
+    presents: '50',
+    pokemon: 'Jirachi',
+    dex: 385,
+    phase: 'paused',
+    outcome: '',
+  }));
+  const tdw = await stateOf('td-win.html');
+  check('PokéBonk TD victory (.td-modal .td-card-h.win -> phase ended, outcome win, Frozen Stream)', () => assert.deepStrictEqual(tdw, {
+    screen: 'td',
+    map: 'Frozen Stream',
+    wave: 'Wave 15 of 15',
+    presents: '50',
+    pokemon: 'Jirachi',
+    dex: 385,
+    phase: 'ended',
+    outcome: 'win',
+  }));
+  const tdl = await stateOf('td-lose.html');
+  check('PokéBonk TD defeat (.td-modal .td-card-h.lose -> phase ended, outcome lose, Woodcutter\'s Cabins)', () => assert.deepStrictEqual(tdl, {
+    screen: 'td',
+    map: "Woodcutter's Cabins",
+    wave: 'Wave 6 of 20',
+    presents: '0',
+    pokemon: 'Jirachi',
+    dex: 385,
+    phase: 'ended',
+    outcome: 'lose',
+  }));
+  const dc = await stateOf('daycare.html');
+  check('Pokémon Day Care (.screen.dc3d.daycare)', () => assert.deepStrictEqual(dc, {
+    screen: 'daycare',
+    rank: 'Rookie Breeder · rank 1',
+    weather: 'Mist',
+  }));
+
   // ---- clock parsing ----
   const clocks = await page.evaluate(() => ['6:19', '0:05', '1:02:03', 'abc', ''].map((s) => window.PokebonkParser.parseClock(s)));
   check('parseClock', () => assert.deepStrictEqual(clocks, [379000, 5000, 3723000, null, null]));

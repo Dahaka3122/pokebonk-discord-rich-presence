@@ -293,8 +293,29 @@ function buildActivity(state, runStartSec) {
       details = 'Browsing the Pokédex';
       st = state.kind === 'notebook'
         ? `Research Notebook${state.progress ? ` · ${state.progress} families` : ''}`
-        : (state.progress ? `${state.progress} seen` : 'Pokédex');
+        : (state.progress ? (state.progress.endsWith('%') ? `${state.progress} complete` : `${state.progress} seen`) : 'Pokédex');
       big = 'PokéBonk';
+    } else if (state.screen === 'tdhub') {
+      details = state.world ? `PokéBonk TD · ${state.world}` : 'PokéBonk TD';
+      const stage = state.stageId && state.map ? `${state.stageId} ${state.map}` : (state.map || state.stageId);
+      st = [stage, state.tier].filter(Boolean).join(' · ') || 'Choosing a level';
+      big = [state.pokemon && `Guardian ${state.pokemon}`, state.world].filter(Boolean).join(' · ') || 'PokéBonk TD';
+    } else if (state.screen === 'td') {
+      details = state.map ? `PokéBonk TD · ${state.map}` : 'PokéBonk TD';
+      const tdParts = [state.wave, state.presents && `Presents ${state.presents}`].filter(Boolean);
+      if (state.phase === 'paused') tdParts.unshift('Paused');
+      else if (state.phase === 'ended') {
+        const endedLabel = state.outcome === 'win'
+          ? 'Victory'
+          : (state.outcome === 'lose' ? 'Defeat' : 'Level ended');
+        tdParts.unshift(endedLabel);
+      }
+      st = tdParts.join(' · ') || 'Defending';
+      big = state.pokemon ? `Guardian ${state.pokemon}` : 'PokéBonk TD';
+    } else if (state.screen === 'daycare') {
+      details = 'Pokémon Day Care';
+      st = [state.rank, state.weather].filter(Boolean).join(' · ') || 'Visiting the Day Care';
+      big = 'Pokémon Day Care';
     } else if (state.screen === 'event') {
       details = state.event ? `Preparing for ${state.event}` : 'Preparing for the event';
       st = state.mode || 'Limited-time event';
@@ -369,7 +390,7 @@ function sanitize(raw) {
   const int = (v) => (Number.isFinite(v) ? Math.trunc(v) : null);
   const posInt = (v) => (Number.isFinite(v) && Math.trunc(v) > 0 ? Math.trunc(v) : null);
   const nonNegInt = (v) => (Number.isFinite(v) && Math.trunc(v) >= 0 ? Math.trunc(v) : null);
-  if (['menu', 'league', 'map', 'dex', 'event', 'expedition', 'mutation', 'coop', 'ranked', 'versus', 'other'].includes(raw.screen)) {
+  if (['menu', 'league', 'map', 'dex', 'event', 'expedition', 'mutation', 'coop', 'ranked', 'versus', 'tdhub', 'td', 'daycare', 'other'].includes(raw.screen)) {
     return {
       screen: raw.screen,
       dex: posInt(raw.dex),
@@ -391,6 +412,13 @@ function sanitize(raw) {
       category: str(raw.category, 30),
       queue: str(raw.queue, 30),
       rank: str(raw.rank, 40),
+      world: str(raw.world, 40),
+      stageId: str(raw.stageId, 16),
+      wave: str(raw.wave, 30),
+      presents: str(raw.presents, 12),
+      weather: str(raw.weather, 20),
+      phase: raw.phase === 'paused' || raw.phase === 'ended' ? raw.phase : 'running',
+      outcome: raw.outcome === 'win' || raw.outcome === 'lose' ? raw.outcome : '',
       searching: raw.searching === true,
       lobby: raw.lobby === true,
       runMs: null,
@@ -429,6 +457,7 @@ let runStart = null;       // epoch seconds
 let flushTimer = null;
 let cleared = true;
 let lastDex = null;        // last Pokémon seen anywhere: used as the icon on screens without one
+let lastTdMap = '';        // last PokéBonk TD map name: preserved after the pre-wave banner fades
 let lastPhase = null;
 
 function clearPresence(reason) {
@@ -445,6 +474,7 @@ function clearPresence(reason) {
   sentSig = null;
   runStart = null;
   current = null;
+  lastTdMap = '';
   lastPhase = null;
 }
 
@@ -471,7 +501,13 @@ function onState(raw, receivedAt) {
   if (!state) return; // unknown screen / no HUD: wait for STALE_MS, then clear
   lastGoodAt = receivedAt;
   if (state.dex) lastDex = state.dex;
-  else if (['map', 'dex', 'event', 'expedition', 'mutation', 'coop', 'ranked', 'versus', 'other'].includes(state.screen)) state.dex = lastDex;
+  else if (['map', 'dex', 'event', 'expedition', 'mutation', 'coop', 'ranked', 'versus', 'tdhub', 'td', 'daycare', 'other'].includes(state.screen)) state.dex = lastDex;
+  if (state.screen === 'tdhub' || state.screen === 'td') {
+    if (state.map) lastTdMap = state.map;
+    else if (state.screen === 'td' && lastTdMap) state.map = lastTdMap;
+  } else {
+    lastTdMap = '';
+  }
   current = state;
 
   // Run start = now - run clock. Recomputed when the clock clearly jumped (new run) and right after
