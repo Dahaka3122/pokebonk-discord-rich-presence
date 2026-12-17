@@ -2,14 +2,17 @@
 
 Show what you're doing in [PokéBonk](https://pokebonk.com) on your Discord profile: your current Pokémon, level, map, zone, difficulty, weather, KO count and run timer. It also shows when you're in the menu, picking a Pokémon, choosing a map, browsing the Pokédex, preparing for an event or setting up a Co-op run.
 
-> **Unofficial fan project.** Not affiliated with or endorsed by the PokéBonk developer, Nintendo, Game Freak or The Pokémon Company. It only *reads* what is already on your screen; it does not modify the game, automate anything or touch your account.
+> **Unofficial fan project.** Not affiliated with or endorsed by the PokéBonk developer, Nintendo, Game Freak or The Pokémon Company. It only *reads* what is already on your screen, it does not modify the game, automate anything or touch your account.
 
-```
-Playing PokéBonk
-Cyndaquil · Lv. 13 · K.Os 261
-Viridian Forest · Zone 1/3 · Normal · Rain
-⏱ 03:40 elapsed
-```
+<p align="center">
+  <img src="assets/screenshots/discord-main-menu.png" alt="Discord shows Vaporeon in the main menu, getting ready for a run." width="441">
+</p>
+<p align="center">
+  <img src="assets/screenshots/discord-blaziken-run.png" alt="Blaziken at level 475 with 124.5k KOs in Lake of Rage, zone 1 of 3, on Normal. The run timer reads 14:13." width="441">
+</p>
+<p align="center">
+  <img src="assets/screenshots/discord-blaziken-ended.png" alt="Run ended in Lake of Rage. Blaziken reached level 478 with 125.3k KOs." width="441">
+</p>
 
 ## What it shows
 
@@ -17,7 +20,7 @@ Viridian Forest · Zone 1/3 · Normal · Rain
 |---|---|---|---|
 | In a run (Classic, Survival, Relay, Co-op, Ranked, Versus, Daily Mutation, Expedition, Boss Rush) | `Pokémon · Lv. N · K.Os N` | `Map · Zone x/y · Difficulty · Weather` (`Phase x/y` in Survival, Relay and Expedition; `Co-op · Normal` in Co-op; `Ranked · Hard` in Ranked; `Versus` in Versus; `Stampede · Hard` in Daily Mutation; `Boss Rush` in event runs) | Current Pokémon (`Name (Type)`), run timer |
 | Run paused | same as above | `Paused · Map · Zone …` | same, **timer hidden** while paused |
-| Run / Match over | same as above | `Run ended · Map · Zone …` (`Victory · …` / `Defeat · …` in Versus) | same, timer hidden |
+| Run / Match over | same as above | `Run ended · Map · Zone …` (`Victory · …` / `Defeat · …` in Versus) | same, Discord may show `0:00` |
 | Main menu | `In the main menu` | `Getting ready for a run` | Your partner Pokémon (`League 79/138 · Pokédex 234/251`) |
 | Pokémon selection | `Choosing my Pokémon` | `Looking at Bulbasaur · Healer` | The Pokémon you're looking at |
 | Map selection | `Choosing a map with Bulbasaur` (`Choosing a Ranked map with …` in Ranked) | `Viridian Forest · Normal · Classic` | Your Pokémon (`Kanto · Viridian Forest` or `Ranked · Storm Coast`) |
@@ -46,6 +49,12 @@ Browser extension ──HTTP──▶ Helper (Node.js, 127.0.0.1:8765) ──IPC
 ```
 
 A web page can't talk to Discord directly, so a tiny local helper does it. The helper has **no npm dependencies** and talks to Discord's local IPC socket itself.
+
+### From the HUD to Discord
+
+The example below uses a modified [test fixture](test/fixtures/paused.html) for an Abra run in Rocky Desert. The [parser](extension/parser.js) reads the HUD and converts the run clock from `1:27` to `87000` milliseconds. The [helper](helper/server.js) uses that value to calculate the start time for Discord's timer.
+
+<img src="assets/screenshots/parser-hud.png" alt="Selected HUD elements and their parsed values for Abra, including level 7, 51 KOs, Rocky Desert, zone 1 of 3, Hard difficulty and Sandstorm weather." width="760">
 
 ## Requirements
 
@@ -141,7 +150,7 @@ If a game update breaks something, it is almost always a renamed CSS class in `p
 - **Nothing shows up** – open the helper's `http://127.0.0.1:8765/health`; it should report `"discordReady": true`. If it's `false`, make sure the Discord desktop app is running (not just the browser version) and that activity sharing is enabled in Discord's *Activity Privacy* settings.
 - **Helper is fine but no updates arrive** – reload the extension on `chrome://extensions`, then refresh the game tab. Check the service worker's console for errors.
 - **No Pokémon image** – Discord loads it from GitHub; it can take a moment, and some Discord clients are slower to render external images.
-- **Timer stops or restarts after a pause** – expected: the timer is hidden while paused or after the run ends, and restarts from the game clock when you resume.
+- **Timer stops or shows `0:00`** – The helper omits the start time while paused or after the run ends. Discord may still show `0:00`. When you resume, the helper recalculates the start time from the game clock.
 
 ## Tests
 
