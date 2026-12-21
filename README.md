@@ -19,7 +19,8 @@ Show what you're doing in [PokéBonk](https://pokebonk.com) on your Discord prof
 | Where you are | Line 1 | Line 2 | Icon (hover text) |
 |---|---|---|---|
 | In a run (Classic, Survival, Relay, Co-op, Ranked, Versus, Daily Mutation, Expedition, Boss Rush) | `Pokémon · Lv. N · K.Os N` | `Map · Zone x/y · Difficulty · Weather` (`Phase x/y` in Survival, Relay and Expedition; `Co-op · Normal` in Co-op; `Ranked · Hard` in Ranked; `Versus` in Versus; `Stampede · Hard` in Daily Mutation; `Boss Rush` in event runs) | Current Pokémon (`Name (Type)`), run timer |
-| Run paused | same as above | `Paused · Map · Zone …` | same, **timer hidden** while paused |
+| Free Classic with Unown Glyphs | `Torchic · Lv. 1 · K.Os 5` | `Viridian Forest · Zone 1/3 · Normal · Danger 2` | `Torchic (Fire) · Monotype` |
+| Run paused | same as above | `Paused · Map · Zone …` | same, no run timestamp |
 | Run / Match over | same as above | `Run ended · Map · Zone …` (`Victory · …` / `Defeat · …` in Versus) | same, Discord may show `0:00` |
 | Main menu | `In the main menu` | `Getting ready for a run` | Your partner Pokémon (`League 79/138 · Pokédex 234/251`) |
 | Pokémon selection | `Choosing my Pokémon` | `Looking at Bulbasaur · Healer` | The Pokémon you're looking at |
@@ -35,7 +36,9 @@ Show what you're doing in [PokéBonk](https://pokebonk.com) on your Discord prof
 | Co-op (entry or lobby) | `Setting up a Co-op run` / `Waiting in a Co-op lobby` | `Playing with friends` | Last Pokémon you used |
 | Any other menu screen | `Browsing the menus` | `Between runs` | Last Pokémon you used |
 
-Map effects shown next to the weather (curses, Gengar, Rhydon's Roar…) are intentionally ignored; only the weather itself (Rain, Scorching Sun…) is shown.
+**Unown Glyphs.** The map picker and run show the Danger level. Hover over the Pokémon icon to see up to three confirmed Glyphs. The extension remembers them in the current tab while the HUD hides them. If you load a saved run or refresh mid-game, open the pause screen to restore the Glyphs.
+
+Map effects shown next to the weather (curses, Gengar, Rhydon's Roar…) are intentionally ignored. Only the weather itself (Rain, Scorching Sun…) is shown.
 
 "Any other menu screen" covers Lab, Builds, Achievements, Tasks, Season Pass, Shop, Treasures, Settings, Apps, News, leaderboards, Friends, Mailbox, Trainer card and Clan. **Nothing is read from these screens**, because several of them show private data (friends, mail, clan, rankings). Neither Co-op, Ranked, nor Versus ever expose player names, rival names, clan tags, leaderboard entries, or room codes.
 
@@ -168,6 +171,7 @@ The end-to-end test needs a Chromium that still supports `--load-extension` (Pla
 
 ## Privacy and security
 
+- The extension and helper use a [local list of English species names](extension/species.js) from [PokéAPI](https://github.com/PokeAPI/pokeapi/blob/master/data/v2/csv/pokemon_species_names.csv). Both look up the National Pokédex number so private nicknames stay out of Discord and helper logs. If the number is unavailable, the run shows `Pokémon` and selection screens omit the name.
 - The helper listens on `127.0.0.1` only and rejects requests whose `Origin` isn't a browser extension, so websites can't talk to it.
 - The only data sent to Discord is what you see in the presence above. No account data, tokens or save files are read.
 - The extension only runs on `pokebonk.com`.

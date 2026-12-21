@@ -260,10 +260,13 @@ class DiscordIPC {
 }
 
 // ---------- building the activity ----------
+const species = sea ? JSON.parse(sea.getAsset('species.json', 'utf8')) : require('../extension/species');
 const clip = (s, n = 128) => (s.length > n ? s.slice(0, n - 1) + '…' : s);
 const pad2 = (s) => (s.length < 2 ? s + ' ' : s); // Discord requires at least 2 characters
 
 function buildActivity(state, runStartSec) {
+  const danger = state.danger ? `Danger ${state.danger}` : '';
+  const glyphLabel = state.glyphs?.length ? ' · ' + state.glyphs.join(' + ') : '';
   if (state.screen && state.screen !== 'game') {
     const typeStr = state.types && state.types.length ? ` (${state.types.join('/')})` : '';
     let details, st, big;
@@ -279,8 +282,8 @@ function buildActivity(state, runStartSec) {
       details = state.ranked
         ? (state.pokemon ? `Choosing a Ranked map with ${state.pokemon}` : 'Choosing a Ranked map')
         : (state.pokemon ? `Choosing a map with ${state.pokemon}` : 'Choosing a map');
-      st = [state.map, state.tier, state.mode].filter(Boolean).join(' · ') || 'Map selection';
-      big = [state.realm || (state.ranked && 'Ranked'), state.map].filter(Boolean).join(' · ') || 'PokéBonk';
+      st = [state.map, state.tier, state.mode, danger].filter(Boolean).join(' · ') || 'Map selection';
+      big = ([state.realm || (state.ranked && 'Ranked'), state.map].filter(Boolean).join(' · ') || 'PokéBonk') + glyphLabel;
     } else if (state.screen === 'ranked') {
       details = state.season ? `Ranked · ${state.season}` : 'Ranked';
       st = [state.map, state.category].filter(Boolean).join(' · ') || 'Choosing a Ranked run';
@@ -357,6 +360,7 @@ function buildActivity(state, runStartSec) {
   if (state.ranked) stateParts.push('Ranked');
   if (state.tier) stateParts.push(state.tier);
   if (state.weather) stateParts.push(state.weather);
+  if (danger) stateParts.push(danger);
   // While paused or after the run ended the game clock is frozen, so the Discord timer is dropped.
   const frozen = state.phase === 'paused' || state.phase === 'ended';
   if (state.phase === 'paused') stateParts.unshift('Paused');
@@ -378,7 +382,7 @@ function buildActivity(state, runStartSec) {
     const typeStr = state.types && state.types.length ? ` (${state.types.join('/')})` : '';
     activity.assets = {
       large_image: SPRITE_URL(state.dex),
-      large_text: pad2(clip(state.pokemon + typeStr)),
+      large_text: pad2(clip(state.pokemon + typeStr + glyphLabel)),
     };
   }
   return activity;
@@ -390,11 +394,19 @@ function sanitize(raw) {
   const int = (v) => (Number.isFinite(v) ? Math.trunc(v) : null);
   const posInt = (v) => (Number.isFinite(v) && Math.trunc(v) > 0 ? Math.trunc(v) : null);
   const nonNegInt = (v) => (Number.isFinite(v) && Math.trunc(v) >= 0 ? Math.trunc(v) : null);
+  // Never echo a display name supplied by an older extension, even in logs or image tooltips.
+  const dex = Number.isSafeInteger(raw.dex) && raw.dex > 0 && raw.dex < species.length ? raw.dex : null;
+  const pokemon = species[dex] || '';
+  const glyphs = !raw.ranked && !raw.versus && !raw.coop && Array.isArray(raw.glyphs)
+    ? raw.glyphs.slice(0, 3).map(g => str(g, 26).trim()).filter(Boolean) : [];
+  const danger = glyphs.length && Number.isInteger(raw.danger) && raw.danger > 0 && raw.danger <= 99
+    ? raw.danger : null;
   if (['menu', 'league', 'map', 'dex', 'event', 'expedition', 'mutation', 'coop', 'ranked', 'versus', 'tdhub', 'td', 'daycare', 'other'].includes(raw.screen)) {
     return {
       screen: raw.screen,
-      dex: posInt(raw.dex),
-      pokemon: str(raw.pokemon),
+      dex,
+      pokemon,
+      ...(raw.screen === 'map' && { glyphs, danger }),
       role: str(raw.role, 30),
       types: Array.isArray(raw.types) ? raw.types.slice(0, 2).map((t) => str(t, 20)) : [],
       league: str(raw.league, 12),
@@ -424,13 +436,14 @@ function sanitize(raw) {
       runMs: null,
     };
   }
-  const pokemon = str(raw.pokemon);
-  if (!pokemon) return null;
+  if (!str(raw.pokemon)) return null;
   return {
-    pokemon,
+    pokemon: pokemon || 'Pokémon',
+    glyphs,
+    danger,
     level: int(raw.level),
     types: Array.isArray(raw.types) ? raw.types.slice(0, 2).map((t) => str(t, 20)) : [],
-    dex: posInt(raw.dex),
+    dex,
     kos: str(raw.kos, 10),
     biome: str(raw.biome),
     zone: int(raw.zone),

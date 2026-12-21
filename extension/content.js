@@ -7,6 +7,7 @@
   let lastSent = 0;
   let scheduled = false;
   let throttleTimer = null;
+  let previous = null; // Only this tab, across brief empty frames while the map loads.
 
   function send(msg) {
     try {
@@ -20,7 +21,8 @@
   function tick() {
     scheduled = false;
     throttleTimer = null;
-    const state = window.PokebonkParser.parseState(document);
+    const state = window.PokebonkParser.parseState(document, previous);
+    if (state) previous = state;
     // The run clock changes constantly, so it is left out of the change detection.
     const key = JSON.stringify(state ? { ...state, runMs: null } : null);
     const now = Date.now();

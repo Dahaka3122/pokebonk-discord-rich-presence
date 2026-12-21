@@ -321,8 +321,8 @@ async function waitForHealth(port, helperHandle, requireDiscordReady = false) {
         await waitForHealth(port, h, false);
         const now = Date.now();
         const [res1, res2] = await Promise.all([
-          postJson(port, { state: { pokemon: 'Pikachu', level: 3 }, ts: now }),
-          postJson(port, { state: { pokemon: 'Raichu', level: 10 }, ts: now + 1 }),
+          postJson(port, { state: { pokemon: 'Pikachu', dex: 25, level: 3 }, ts: now }),
+          postJson(port, { state: { pokemon: 'Raichu', dex: 26, level: 10 }, ts: now + 1 }),
         ]);
         assert.strictEqual(res1, 204);
         assert.strictEqual(res2, 204);
@@ -370,9 +370,33 @@ async function waitForHealth(port, helperHandle, requireDiscordReady = false) {
           ts: Date.now(),
         });
         await waitFor(() => activities.length >= 1, 'activity');
-        assert.strictEqual(activities[0].details, 'Gengar · Lv. 20');
+        assert.strictEqual(activities[0].details, 'Pokémon · Lv. 20');
         assert.strictEqual(activities[0].state, 'PokéBonk');
         assert.strictEqual(activities[0].assets, undefined, 'negative dex must not produce sprite URL');
+
+        await postJson(port, { state: {
+          screen: 'game', pokemon: 'FakeNickname', dex: 255, biome: 'Viridian Forest',
+          glyphs: ['Monotype', 'Crystal', 'Lone Wolf', 'Ignored'], danger: 6,
+        } });
+        await waitFor(() => activities.length >= 2, 'sanitized glyph activity');
+        assert.strictEqual(activities[1].details, 'Torchic');
+        assert.strictEqual(activities[1].state, 'Viridian Forest · Danger 6');
+        assert.strictEqual(activities[1].assets.large_text, 'Torchic · Monotype + Crystal + Lone Wolf');
+        assert.ok(!JSON.stringify(activities).includes('FakeNickname'));
+        await postJson(port, { state: {
+          screen: 'game', pokemon: 'FakeNickname', dex: 255, ranked: true,
+          glyphs: ['Monotype'], danger: 2,
+        } });
+        await waitFor(() => activities.length >= 3, 'no Glyphs in Ranked');
+        assert.strictEqual(activities[2].state, 'PokéBonk · Ranked');
+        assert.strictEqual(activities[2].assets.large_text, 'Torchic');
+        await postJson(port, { state: {
+          screen: 'league', dex: 255, pokemon: 'FakeNickname', role: 'Blazing fighter',
+        } });
+        await waitFor(() => activities.length >= 4, 'canonical name in League');
+        assert.strictEqual(activities[3].state, 'Looking at Torchic · Blazing fighter');
+        assert.strictEqual(activities[3].assets.large_text, 'Torchic');
+        assert.ok(!h.getLogs().includes('FakeNickname'));
 
         await postJson(port, { state: null, clear: true, ts: Date.now() });
         await waitFor(() => activities.length >= 2 && activities[activities.length - 1] === null, 'explicit clear');

@@ -342,7 +342,7 @@ async function waitFor(pred, what, ms = 15000) {
 
     const rkmap = await swap('ranked-map.html');
     show('10b) Ranked map selection:', rkmap);
-    assert.strictEqual(rkmap.details, 'Choosing a Ranked map with Abra');
+    assert.strictEqual(rkmap.details, 'Choosing a Ranked map');
     assert.strictEqual(rkmap.state, 'Storm Coast · Normal · Classic');
     assert.ok(rkmap.assets.large_image.endsWith('/63.png'), 'base64 portrait should fall back to lastDex');
     assert.strictEqual(rkmap.assets.large_text, 'Ranked · Storm Coast');
@@ -479,6 +479,39 @@ async function waitFor(pred, what, ms = 15000) {
     assert.ok(tdl.assets.large_image.endsWith('/385.png'));
     assert.strictEqual(tdl.assets.large_text, 'Guardian Jirachi');
     assert.ok(!tdl.timestamps);
+
+    // v0.11.41: map -> Classic -> pause -> resume -> result without .djh-on.
+    const choice = await swap('map-glyphs.html');
+    assert.strictEqual(choice.details, 'Choosing a map with Torchic');
+    assert.strictEqual(choice.state, 'Viridian Forest · Normal · Classic · Danger 2');
+    assert.strictEqual(choice.assets.large_text, 'Viridian Forest · Monotype');
+    const running = await swap('classic-hud.html');
+    assert.strictEqual(running.state, 'Viridian Forest · Zone 1/3 · Normal · Danger 2');
+    assert.strictEqual(running.assets.large_text, 'Torchic (Fire) · Monotype');
+    assert.ok(running.timestamps);
+    async function overlay(file) {
+      const count = received.length;
+      await page.evaluate(html => {
+        document.querySelector('.modal')?.remove();
+        if (html) document.querySelector('#ui').insertAdjacentHTML('beforeend', html);
+      }, file ? fx(file) : '');
+      await waitFor(() => received.length > count, file || 'resume');
+      return received.at(-1);
+    }
+    const paused = await overlay('classic-pause-modal.html');
+    assert.strictEqual(paused.state, 'Paused · ' + running.state);
+    assert.ok(!paused.timestamps);
+    const resumed = await overlay(null);
+    assert.strictEqual(resumed.state, running.state);
+    assert.ok(resumed.timestamps);
+    const result = await overlay('classic-ended-modal.html');
+    assert.strictEqual(result.state, 'Run ended · ' + running.state);
+    assert.ok(!result.timestamps);
+    const again = await overlay(null);
+    assert.strictEqual(again.state, 'Viridian Forest · Zone 1/3 · Normal');
+    assert.ok(again.timestamps);
+    assert.ok(!JSON.stringify(received).includes('FakeNickname'));
+    assert.ok(!helperLog.includes('FakeNickname'));
 
     // Closing the tab -> presence cleared immediately (strictly faster than STALE_MS=8000)
     const m = received.length;

@@ -6,7 +6,8 @@ const fs = require('fs');
 const path = require('path');
 
 const fx = (name) => fs.readFileSync(path.join(__dirname, 'fixtures', name), 'utf8');
-const parserSrc = fs.readFileSync(path.join(__dirname, '..', 'extension', 'parser.js'), 'utf8');
+const parserSrc = ['species.js', 'parser.js'].map(file =>
+  fs.readFileSync(path.join(__dirname, '..', 'extension', file), 'utf8')).join('\n');
 const launchOpts = {
   executablePath: process.env.CHROME_PATH || undefined,
   args: process.getuid && process.getuid() === 0 ? ['--no-sandbox'] : [],
@@ -129,7 +130,82 @@ const launchOpts = {
   // ---- other run types: Survival, event, pause, game over ----
   const stateOf = async (file) => { await load(fx(file)); return state(); };
 
+  const choice = await stateOf('map-glyphs.html');
+  check('v0.11.41: only confirmed Glyphs and Danger from the map picker', () => {
+    assert.deepStrictEqual(choice.glyphs, ['Monotype']);
+    assert.strictEqual(choice.danger, 2);
+    assert.strictEqual(choice.pokemon, 'Torchic');
+    assert.ok(!JSON.stringify(choice).includes('FakeNickname'));
+  });
+  const clearedChoice = await page.evaluate(() => {
+    document.querySelector('.nv-gblock .nv-socket.on').className = 'nv-socket empty';
+    return window.PokebonkParser.parseState(document);
+  });
+  check('empty slots ignore draft Glyphs and the old Danger label', () => {
+    assert.strictEqual(clearedChoice.glyphs, undefined);
+    assert.strictEqual(clearedChoice.danger, undefined);
+  });
+  const from = (previous) => page.evaluate(prev => window.PokebonkParser.parseState(document, prev), previous);
+  const classic = await stateOf('classic-hud.html');
+  const started = await from(choice);
+  const differentMap = await from({ ...choice, map: 'Storm Coast' });
+  const restarted = await from({ ...started, runMs: 120000 });
+  check('Classic carries the map choice in the same tab, without reading a nickname', () => {
+    assert.strictEqual(classic.glyphs, undefined);
+    assert.strictEqual(started.pokemon, 'Torchic');
+    assert.ok(!JSON.stringify(started).includes('FakeNickname'));
+    assert.deepStrictEqual(started.glyphs, ['Monotype']);
+    assert.strictEqual(started.danger, 2);
+    assert.strictEqual(differentMap.glyphs, undefined);
+    assert.strictEqual(restarted.glyphs, undefined);
+  });
+  const overlay = file => page.evaluate(html =>
+    document.querySelector('#ui').insertAdjacentHTML('beforeend', html), fx(file));
+  await overlay('classic-pause-modal.html');
+  const pausedGlyphs = await state();
+  check('pause recovers Glyphs without a previous map and is not a result screen', () => {
+    assert.strictEqual(pausedGlyphs.phase, 'paused');
+    assert.deepStrictEqual(pausedGlyphs.glyphs, ['Monotype']);
+    assert.strictEqual(pausedGlyphs.danger, 2);
+  });
+  await page.evaluate(() => document.querySelector('.modal').remove());
+  const resumed = await from(pausedGlyphs);
+  check('Glyphs survive resume', () => assert.strictEqual(resumed.danger, 2));
+  await overlay('classic-ended-modal.html');
+  const result = await from(resumed);
+  const repeated = await from(result);
+  check('v0.11.41 Classic defeat without .djh-on retains the last HUD and stops the timer', () => {
+    assert.strictEqual(result.phase, 'ended');
+    assert.strictEqual(result.pokemon, 'Torchic');
+    assert.strictEqual(result.danger, 2);
+    assert.deepStrictEqual(repeated, result);
+  });
+  await page.evaluate(() => document.querySelector('.sm-hero').classList.replace('lose', 'win'));
+  const won = await state();
+  check('Classic victory also ends the run', () => assert.strictEqual(won.phase, 'ended'));
+  await page.evaluate(() => document.querySelector('.sm-hero').remove());
+  const unrelated = await from(result);
+  check('generic modal and next run do not retain result state or Glyphs', () => {
+    assert.strictEqual(unrelated.phase, 'running');
+    assert.strictEqual(unrelated.glyphs, undefined);
+  });
+  await page.evaluate(() => document.querySelector('.tl-portrait').remove());
+  const unknown = await state();
+  check('missing dex never falls back to private HUD text', () => {
+    assert.strictEqual(unknown.pokemon, 'Pokémon');
+    assert.ok(!JSON.stringify(unknown).includes('FakeNickname'));
+  });
+  await load(fx('league.html'));
+  await page.evaluate(() => { document.querySelector('.ls-namerow h1').textContent = 'FakeNickname'; });
+  const nickLeague = await state();
+  check('League name comes from species ID', () => {
+    assert.strictEqual(nickLeague.pokemon, 'Bulbasaur');
+    assert.ok(!JSON.stringify(nickLeague).includes('FakeNickname'));
+  });
+
   const surv = await stateOf('survival.html');
+  const survivalAfterMap = await from({ ...choice, map: surv.biome });
+  check('Survival cannot inherit Classic Glyphs', () => assert.strictEqual(survivalAfterMap.glyphs, undefined));
   check('survival: label "Phase 1/3" kept (not turned into "Zone"), tier, weather', () => {
     assert.strictEqual(surv.screen, 'game');
     assert.strictEqual(surv.zoneLabel, 'Phase 1/3');
@@ -277,7 +353,7 @@ const launchOpts = {
   check('ranked map selection (ranked = true, base64 portrait -> null, preset ignored)', () => {
     assert.deepStrictEqual(rkMap, {
       screen: 'map',
-      pokemon: 'Abra',
+      pokemon: '',
       dex: null,
       map: 'Storm Coast',
       realm: '',

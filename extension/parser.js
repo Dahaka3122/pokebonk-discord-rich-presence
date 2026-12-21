@@ -1,6 +1,9 @@
 // Reads the game state from Pokebonk's DOM.
 // Runs in the browser (content script) and is injected into a page in the tests.
 (function (root) {
+  const species = typeof module !== 'undefined' && module.exports ? require('./species') : root.PokebonkSpecies;
+  // Display names are private from Friendship 10. Only resolve known numeric IDs.
+  const speciesName = (dex) => species[dex] || '';
   const txt = (el) => (el ? el.textContent.replace(/\s+/g, ' ').trim() : '');
 
   // "6:19" | "3:40.8" | "1:02:03.5"  ->  milliseconds (or null)
@@ -19,16 +22,40 @@
     return !!el && el.style.display !== 'none';
   }
 
+  // Read only committed slots, never the description or the draft in the picker.
+  function parseGlyphs(block) {
+    if (!visible(block)) return {};
+    const glyphs = Array.from(block.querySelectorAll('.nv-socket.on small'), txt)
+      .filter(Boolean).slice(0, 3);
+    if (!glyphs.length) return {};
+    const gauge = txt(block.querySelector('.nv-gblock-meta b, .nv-gauge-top'));
+    // Read the score before the Stardust multiplier without matching translated labels.
+    const match = /\d+/.exec(gauge.split(/[·×]/)[0]);
+    return { glyphs, danger: match ? Number(match[0]) : null };
+  }
+
+  // Classic only. The running HUD usually omits the sockets, but pause shows them
+  // even when we joined a saved run without seeing the map picker.
+  function runGlyphs(doc, previous, biome, runMs, phase) {
+    const altar = doc.querySelector('.pz .nv-pz-altar, #hud .nv-hud .nv-altar');
+    if (altar) return parseGlyphs(altar);
+    if (!previous?.glyphs) return {};
+    if (previous.screen === 'map' && previous.map !== biome) return {};
+    if (previous.phase === 'ended' && phase !== 'ended') return {};
+    if (runMs != null && previous.runMs != null && runMs < previous.runMs) return {};
+    return { glyphs: previous.glyphs, danger: previous.danger };
+  }
+
   // In-run state, or null when the run HUD is not on screen (menus etc.).
-  function parseHud(doc) {
+  function parseHud(doc, previous) {
     const tl = doc.querySelector('#hud .hud-tl') || doc.querySelector('.hud-tl');
-    const name = txt(tl && tl.querySelector('.tl-name'));
-    if (!name) return null;
+    if (!tl || !tl.querySelector('.tl-name')) return null;
 
     const level = parseInt(txt(tl.querySelector('.tl-lvl b')), 10) || null;
     const types = Array.from(tl.querySelectorAll('.tl-types .chip')).map(txt).filter(Boolean);
     const portrait = tl.querySelector('.tl-portrait');
-    const dex = portrait ? parseInt(portrait.getAttribute('data-k'), 10) || null : null;
+    const key = portrait && portrait.getAttribute('data-k');
+    const dex = /^\d+$/.test(key) ? Number(key) : portraitDex(tl.querySelector('.tl-portrait img'));
     // The level shown next to the portrait arrow is the NEXT EVOLUTION level, not the current one.
     const evoMatch = /(\d+)/.exec(txt(tl.querySelector('.tl-evlv')));
     const evoLevel = evoMatch ? parseInt(evoMatch[1], 10) : null;
@@ -46,9 +73,13 @@
     const coop = Boolean(hudEl && hudEl.querySelector('.coop-team'));
     const versus = Boolean(hudEl && hudEl.classList.contains('versus'));
     const ranked = !versus && visible(hudEl && hudEl.querySelector('.kgoal.ranked'));
-    const tier = hudEl && hudEl.classList.contains('rush')
+    const tierEl = top && top.querySelector('.ht-tier');
+    const rush = hudEl && hudEl.classList.contains('rush');
+    const classic = !rush && !coop && !ranked && !versus &&
+      (/^\d+$/.test(tierEl?.dataset.t) || (!tierEl?.dataset.t && doc.querySelector('.nv-hud, .nv-pz-altar')));
+    const tier = rush
       ? 'Boss Rush'
-      : (versus ? 'Versus' : txt(top && top.querySelector('.ht-tier')));
+      : (versus ? 'Versus' : txt(tierEl));
     const weatherEl = top && top.querySelector('.ht-weather');
     // Only the direct text node ("Rain"); map effects (Curse, Gengar, Rhydon...) are <em> children.
     const weather = visible(weatherEl)
@@ -63,7 +94,7 @@
     const runMs = parseClock(txt(top && top.querySelector('.runclock b')));
 
     // Pause and end-of-run are modals on top of the (still present) HUD, not separate screens.
-    // Pause panel: `.pz`. Run over: `.djh-on` flag (normal runs), `.dead` panel (event runs) or `.vse` (Versus match over).
+    // Both pause and results use .sm-modal. Only the result hero marks a finished Classic run.
     const vse = doc.querySelector('.modal .vse');
     let phase = 'running';
     let outcome = '';
@@ -72,12 +103,12 @@
       phase = 'ended';
       if (vse.classList.contains('win')) outcome = 'win';
       else if (vse.classList.contains('lose')) outcome = 'lose';
-    } else if (doc.querySelector('.djh-on, .modal .dead')) {
+    } else if (doc.querySelector('.djh-on, .modal .dead, .sm-modal > .panel.sm > .sm-hero:is(.lose, .win)')) {
       phase = 'ended';
     }
 
     return {
-      pokemon: name,
+      pokemon: speciesName(dex) || 'Pokémon',
       level,
       types,
       dex,
@@ -95,6 +126,7 @@
       runMs,
       phase,
       outcome,
+      ...(classic && runGlyphs(doc, previous, biome, runMs, phase)),
     };
   }
 
@@ -135,11 +167,12 @@
     if (!ls) return null;
     const idText = txt(ls.querySelector('.ls-id-top small')); // e.g. "#001 · Healer"
     const dm = /#(\d+)/.exec(idText);
+    const dex = dm ? parseInt(dm[1], 10) : null;
     const role = idText.includes('·') ? idText.split('·').slice(1).join('·').trim() : '';
     return {
       screen: 'league',
-      pokemon: txt(ls.querySelector('.ls-namerow h1')),
-      dex: dm ? parseInt(dm[1], 10) : null,
+      pokemon: speciesName(dex),
+      dex,
       role,
       types: Array.from(ls.querySelectorAll('.ls-id-types .chip')).map(txt).filter(Boolean),
     };
@@ -149,15 +182,18 @@
   function parseMap(doc) {
     const rg = doc.querySelector('.screen.rg');
     if (!rg) return null;
+    const dex = portraitDex(rg.querySelector('.rg-pt img'));
+    const ranked = Boolean(rg.querySelector('.rg-ranked.on, .rg-side-head.ranked'));
     return {
       screen: 'map',
-      pokemon: txt(rg.querySelector('.rg-pn b')),
-      dex: portraitDex(rg.querySelector('.rg-pt img')),
+      pokemon: speciesName(dex),
+      dex,
       map: txt(rg.querySelector('.rg-name h1')),
       realm: txt(rg.querySelector('.rg-realm.on .rg-rn b')),
       mode: txt(rg.querySelector('.rg-mode.on b')),
       tier: txt(rg.querySelector('.rg-tier.on b')),
-      ranked: Boolean(rg.querySelector('.rg-ranked.on, .rg-side-head.ranked')),
+      ranked,
+      ...(!ranked && !rg.querySelector('.rg-mode.on.endless') && parseGlyphs(rg.querySelector('.nv-gblock'))),
     };
   }
 
@@ -249,14 +285,15 @@
   function parseTdHub(doc) {
     const el = doc.querySelector('.screen.tdh');
     if (!el) return null;
+    const dex = portraitDex(el.querySelector('.tdh-guard.on img'));
     return {
       screen: 'tdhub',
       world: txt(el.querySelector('.tdh-world.on .tdh-world-t b')),
       stageId: txt(el.querySelector('.tdh-card-id')),
       map: txt(el.querySelector('.tdh-card-h div > b')),
       tier: txt(el.querySelector('.tdh-diff .tdh-seg.on b')),
-      pokemon: txt(el.querySelector('.tdh-guard.on small')),
-      dex: portraitDex(el.querySelector('.tdh-guard.on img')),
+      pokemon: speciesName(dex),
+      dex,
     };
   }
 
@@ -274,8 +311,8 @@
       const sub = txt(tdModal.querySelector('.td-card-h span'));
       if (sub.includes(':')) map = sub.split(':').slice(1).join(':').trim();
     }
-    const pokemon = txt(el.querySelector('.td-stamp.guardian .td-stamp-name'));
     const dex = portraitDex(el.querySelector('.td-stamp.guardian img'));
+    const pokemon = speciesName(dex);
     let phase = 'running';
     let outcome = '';
     if (tdModal && tdModal.classList.contains('pause')) {
@@ -308,7 +345,7 @@
 
   // Whichever screen is visible, otherwise the run HUD, otherwise null.
   // (Screens and the HUD never coexist: the game swaps the whole #ui.)
-  function parseState(doc) {
+  function parseState(doc, previous) {
     if (vis(doc.querySelector('.screen.rg'))) return parseMap(doc);
     if (vis(doc.querySelector('.screen.ls'))) return parseLeague(doc);
     if (vis(doc.querySelector('.screen.mm'))) return parseMenu(doc);
@@ -324,7 +361,7 @@
     if (vis(doc.querySelector('.screen'))) return parseOther(doc);
     const td = parseTdHud(doc);
     if (td) return td;
-    const hud = parseHud(doc);
+    const hud = parseHud(doc, previous);
     return hud ? { screen: 'game', ...hud } : null;
   }
 

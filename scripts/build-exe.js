@@ -48,17 +48,20 @@ const source = fs.readFileSync(path.join(root, 'helper', 'server.js'), 'utf8').r
 fs.writeFileSync(mainFile, source);
 
 // --- 3. SEA config (+ optional embedded default Application ID) ---
+const speciesFile = path.join(dist, 'species.json');
+fs.writeFileSync(speciesFile, JSON.stringify(require('../extension/species')));
 const config = {
   main: mainFile,
   output: blobFile,
   disableExperimentalSEAWarning: true,
+  assets: { 'species.json': speciesFile },
 };
 const clientId = (process.env.DISCORD_CLIENT_ID || '').trim();
 if (clientId) {
   if (!/^\d{15,25}$/.test(clientId)) fail('DISCORD_CLIENT_ID must be a long number (the Application ID).');
   const assetFile = path.join(dist, 'default-config.json');
   fs.writeFileSync(assetFile, JSON.stringify({ clientId }));
-  config.assets = { 'default-config.json': assetFile };
+  config.assets['default-config.json'] = assetFile;
   console.log('Embedding the default Application ID from DISCORD_CLIENT_ID.');
 } else {
   console.log('No DISCORD_CLIENT_ID set: users will need a config.json or the DISCORD_CLIENT_ID variable.');

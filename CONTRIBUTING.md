@@ -42,6 +42,7 @@ To try your changes in the real game, follow the [installation steps](README.md#
 | Path | What it does |
 |---|---|
 | `extension/parser.js` | Reads the game's DOM and returns a plain state object. All selectors live here. |
+| `extension/species.js` | Offline species names shared by the extension and the helper. The Windows build embeds this list in the executable. |
 | `extension/content.js`, `background.js` | Watch the page and forward the state to the helper. Rarely need changes. |
 | `helper/server.js` | Receives the state, validates it (`sanitize`) and builds the Discord activity (`buildActivity`). |
 | `test/fixtures/` | Trimmed copies of the game's real markup used by the tests. |
@@ -88,6 +89,7 @@ The presence is shown on people's public Discord profiles, and the fixtures live
 
 - **Fixtures must be anonymised.** Copy only the elements the parser reads, and replace nicknames, clan tags, room codes, friends and other players' names with obviously fake ones (`FakePlayerOne`). Never commit a full page dump.
 - **Don't read private screens.** Friends, Mailbox, Trainer card, Clan, leaderboards and the Co-op room code are intentionally not parsed. Don't add them to the presence.
+- **Keep nicknames private.** Resolve species from the Pokédex number. Never use a displayed Pokémon name as a fallback. Test with a fake nickname and with a missing ID.
 - **Send only what you show.** If a new field isn't displayed in Discord, it doesn't belong in the state either. Anything new must also be listed in `sanitize()` in `helper/server.js`, which drops unknown fields.
 - **Keep the helper local.** It listens on `127.0.0.1` only and rejects requests from websites; please don't loosen that.
 
