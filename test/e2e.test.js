@@ -513,11 +513,31 @@ async function waitFor(pred, what, ms = 15000) {
     assert.ok(!JSON.stringify(received).includes('FakeNickname'));
     assert.ok(!helperLog.includes('FakeNickname'));
 
-    // Closing the tab -> presence cleared immediately (strictly faster than STALE_MS=8000)
-    const m = received.length;
+    // Multi-tab priority: a menu tab must not overwrite an active run, and closing the active run
+    // tab immediately falls back to the remaining menu tab instead of clearing or going stale.
+    const menuTab = await ctx.newPage();
+    await menuTab.route('https://pokebonk.com/**', (route) =>
+      route.fulfill({ status: 200, contentType: 'text/html', body: fx('menu.html') }));
+    await menuTab.goto('https://pokebonk.com/');
+    await sleep(1200);
+    assert.strictEqual(received[received.length - 1].state, 'Viridian Forest · Zone 1/3 · Normal');
+    console.log('\n15) Multi-tab: menu tab kept active run intact');
+
+    const beforeRunClose = received.length;
     await page.close();
+    await waitFor(
+      () => received.length > beforeRunClose && received[received.length - 1] && received[received.length - 1].details === 'In the main menu',
+      'fallback to remaining menu tab',
+      3000,
+    );
+    assert.strictEqual(received[received.length - 1].state, 'Getting ready for a run');
+    console.log('\n16) Multi-tab: closing run tab fell back to remaining menu tab immediately');
+
+    // Closing the last remaining tab -> presence cleared immediately (strictly faster than STALE_MS=8000)
+    const m = received.length;
+    await menuTab.close();
     await waitFor(() => received.length > m && received[received.length - 1] === null, 'presence cleared', 3000);
-    console.log('\n15) After closing the tab: presence cleared (SET_ACTIVITY with activity=null)');
+    console.log('\n17) After closing the last tab: presence cleared (SET_ACTIVITY with activity=null)');
 
     ok = true;
     console.log('\nE2E OK');

@@ -1,5 +1,5 @@
-// Reads the game state from Pokebonk's DOM.
-// Runs in the browser (content script) and is injected into a page in the tests.
+// Reads the game state from Pokebonk's DOM (content script and Playwright parser tests).
+// Leaderboards, player names, clan tags and room codes are never read.
 (function (root) {
   const species = typeof module !== 'undefined' && module.exports ? require('./species') : root.PokebonkSpecies;
   // Display names are private from Friendship 10. Only resolve known numeric IDs.
@@ -46,7 +46,6 @@
     return { glyphs: previous.glyphs, danger: previous.danger };
   }
 
-  // In-run state, or null when the run HUD is not on screen (menus etc.).
   function parseHud(doc, previous) {
     const tl = doc.querySelector('#hud .hud-tl') || doc.querySelector('.hud-tl');
     if (!tl || !tl.querySelector('.tl-name')) return null;
@@ -130,7 +129,7 @@
     };
   }
 
-  // ---- Screens outside a run: main menu -> Pokémon selection (The League) -> map selection ----
+  // ---- Menu screens ----
   const vis = (el) => !!el && el.getClientRects().length > 0;
   const portraitDex = (img) => {
     const m = /portraits\/(\d+)\.png/.exec(img ? img.getAttribute('src') || '' : '');
@@ -148,7 +147,6 @@
     return pm ? `${pm[1]}%` : '';
   };
 
-  // Main menu: partner Pokémon (icon on the Play button or top bar avatar), League and Pokédex progress.
   function parseMenu(doc) {
     const mm = doc.querySelector('.screen.mm');
     if (!mm) return null;
@@ -161,7 +159,6 @@
     return { screen: 'menu', dex, league, pokedex };
   }
 
-  // Pokémon selection ("The League"): the Pokémon the player is currently looking at.
   function parseLeague(doc) {
     const ls = doc.querySelector('.screen.ls');
     if (!ls) return null;
@@ -178,7 +175,6 @@
     };
   }
 
-  // Map selection: chosen Pokémon, map, realm, mode, difficulty and Ranked flag.
   function parseMap(doc) {
     const rg = doc.querySelector('.screen.rg');
     if (!rg) return null;
@@ -197,7 +193,6 @@
     };
   }
 
-  // Pokédex and Research Notebook: only the progress counter from the title.
   function parseDex(doc) {
     const el = doc.querySelector('.screen.dx, .screen.rs');
     if (!el) return null;
@@ -208,7 +203,7 @@
     };
   }
 
-  // Limited-time / seasonal event: home screen, legacy preparation screen ("Bill's PC"), or Boss Rush (.brs).
+  // Event home (.ev-scr), legacy prep (.ex), or Boss Rush (.brs).
   function parseEvent(doc) {
     const el = doc.querySelector('.screen.ev-scr, .screen.ex, .screen.brs');
     if (!el) return null;
@@ -224,7 +219,6 @@
     return { screen: 'event', event: name };
   }
 
-  // Permanent Expedition mode menu ("The Great Expedition"). Leaderboard tab is never read.
   function parseExpedition(doc) {
     const el = doc.querySelector('.screen.ex.exb');
     if (!el) return null;
@@ -237,7 +231,6 @@
     };
   }
 
-  // Daily Mutation screen. Leaderboard (.mu-board) is deliberately NOT read.
   function parseMutation(doc) {
     const el = doc.querySelector('.screen.mu-scr');
     if (!el) return null;
@@ -248,7 +241,6 @@
     };
   }
 
-  // Ranked mode hub (.rk-scr). Leaderboard is never read.
   function parseRanked(doc) {
     const el = doc.querySelector('.screen.rk-scr');
     if (!el) return null;
@@ -260,8 +252,6 @@
     };
   }
 
-  // Versus screens (.vs-scr, including Battle Pass .vp-scr mapped as generic Versus without pass details).
-  // Player/rival names, clan tags and private room codes are deliberately NOT read.
   function parseVersus(doc) {
     const el = doc.querySelector('.screen.vs-scr');
     if (!el) return null;
@@ -274,14 +264,12 @@
     };
   }
 
-  // Co-op entry and lobby. Room code and player names are deliberately NOT read.
   function parseCoop(doc) {
     const el = doc.querySelector('.screen.cp');
     if (!el) return null;
     return { screen: 'coop', lobby: el.classList.contains('lobby') };
   }
 
-  // Holiday PokéBonk TD hub (.screen.tdh).
   function parseTdHub(doc) {
     const el = doc.querySelector('.screen.tdh');
     if (!el) return null;
@@ -297,7 +285,6 @@
     };
   }
 
-  // Holiday PokéBonk TD in-run HUD (.td-hud).
   function parseTdHud(doc) {
     const el = doc.querySelector('.td-hud');
     if (!el) return null;
@@ -326,7 +313,6 @@
     return { screen: 'td', map, wave, presents, pokemon, dex, phase, outcome };
   }
 
-  // Pokémon Day Care (.screen.daycare).
   function parseDaycare(doc) {
     const el = doc.querySelector('.screen.daycare');
     if (!el) return null;
@@ -337,14 +323,12 @@
     };
   }
 
-  // Every other menu screen (Lab, Builds, Shop, Friends, Mailbox, Profile, leaderboards...).
-  // Nothing is read from them on purpose: some show private data.
+  // Fallback for remaining menus (Lab, Shop, Profile, Mailbox, etc.): no DOM details read.
   function parseOther(doc) {
     return doc.querySelector('.screen') ? { screen: 'other' } : null;
   }
 
-  // Whichever screen is visible, otherwise the run HUD, otherwise null.
-  // (Screens and the HUD never coexist: the game swaps the whole #ui.)
+  // Screens and the run HUD never coexist: the game swaps the whole #ui.
   function parseState(doc, previous) {
     if (vis(doc.querySelector('.screen.rg'))) return parseMap(doc);
     if (vis(doc.querySelector('.screen.ls'))) return parseLeague(doc);
